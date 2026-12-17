@@ -4,8 +4,6 @@ import { updateOrderStatus } from "@/lib/orders-repository";
 import { decrementStock } from "@/lib/products-repository";
 import { sendOrderEmail } from "@/lib/email";
 
-const PAGOPAR_PRIVATE_KEY = process.env.PAGOPAR_PRIVATE_KEY || "demo-private-key";
-
 // Pagopar notifica el resultado de un pago con un POST JSON. La forma
 // documentada envuelve el resultado en un array "resultado"; algunos envíos
 // de prueba mandan el objeto plano, así que aceptamos ambas formas.
@@ -28,13 +26,16 @@ function extractNotification(body: PagoparNotificationBody): PagoparNotification
 }
 
 // Token entrante = sha1(PAGOPAR_PRIVATE_KEY + hash_pedido). Sin
-// PAGOPAR_PRIVATE_KEY configurada (más allá del fallback demo), o sin
-// coincidencia exacta, la notificación se rechaza: así prevenimos que
-// cualquiera falsifique un aviso de pago aprobado.
+// PAGOPAR_PRIVATE_KEY configurada, o sin coincidencia exacta, la notificación
+// se rechaza. No hay clave por defecto: el repo es público y cualquiera podría
+// calcular un token válido con ella y marcar órdenes como pagadas.
 function isValidPagoparToken(hashPedido: string, incomingToken: string): boolean {
+  const privateKey = process.env.PAGOPAR_PRIVATE_KEY;
+  if (!privateKey) return false;
+
   const expected = crypto
     .createHash("sha1")
-    .update(`${PAGOPAR_PRIVATE_KEY}${hashPedido}`)
+    .update(`${privateKey}${hashPedido}`)
     .digest("hex");
   return expected === incomingToken;
 }
